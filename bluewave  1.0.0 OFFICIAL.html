@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>BlueWave — Version 1.0.0 OFFICIAL</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+:root{
+  --bg:#0b0f25; --panel:#11172b; --primary:#4fc3f7; --primary-rgb:79,195,247;
+  --primary-weak:rgba(79,195,247,0.45); --text:#ffffff; --hover:rgba(79,195,247,0.12);
+  --shadow-color: rgba(79,195,247,0.35);
+}
+*{box-sizing:border-box} html,body{height:100%}
+body{
+  margin:0; font-family:"Segoe UI",system-ui,Roboto,Arial; background:var(--bg); color:var(--text);
+  display:flex; flex-direction:column; align-items:center; min-height:100vh; overflow:hidden;
+}
+h1{margin:18px 0 8px; color:var(--primary); text-shadow:0 0 10px var(--primary); font-size:1.8rem}
+
+/* header + menu */
+#menuBtn{position:absolute; left:18px; top:16px; font-size:1.4rem; background:none; border:none; color:var(--primary); cursor:pointer; z-index:130; filter:drop-shadow(0 0 8px var(--primary))}
+#sideMenu{position:fixed; top:0; left:-230px; width:210px; height:100%; background:var(--panel); box-shadow:2px 0 16px var(--primary-weak); padding-top:64px; transition:left .42s; z-index:120}
+#sideMenu.show{left:0}
+#sideMenu ul{list-style:none;margin:0;padding:0}
+#sideMenu li{padding:14px 16px; color:var(--primary); cursor:pointer}
+#sideMenu li:hover{background:var(--hover)}
+
+/* container & panels */
+.container{width:min(94vw,460px); margin-top:6px; display:flex; flex-direction:column; align-items:center; gap:14px; padding-bottom:18px}
+.panel{width:100%; background:var(--panel); border-radius:16px; padding:18px 20px; box-shadow:0 8px 30px rgba(var(--primary-rgb),0.08), 0 0 30px var(--shadow-color); position:relative; overflow:hidden; display:none; transform:translateY(14px); opacity:0; transition:opacity .32s, transform .32s}
+.panel.active{display:flex; opacity:1; transform:translateY(0); flex-direction:column; align-items:center}
+
+/* wave background */
+.wave-bg{position:absolute; inset:0; z-index:1; opacity:.55; pointer-events:none; filter:drop-shadow(0 0 14px var(--primary))}
+.wave-bg svg{position:absolute; bottom:-10%; left:-10%; width:130%; animation:float 10s ease-in-out infinite}
+.wave-bg svg:nth-child(2){animation-delay:-3s; opacity:.62}
+.wave-bg svg:nth-child(3){animation-delay:-6s; opacity:.36}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+/* controls */
+.controls{display:flex; gap:12px; justify-content:center; margin-top:6px; z-index:5}
+button{background:var(--primary); border:none; color:#07101a; padding:8px 12px; border-radius:999px; font-weight:700; cursor:pointer; box-shadow:0 0 12px rgba(var(--primary-rgb),0.45); transition:transform .12s}
+button:hover{transform:translateY(-3px)}
+
+/* progress */
+#progressContainer{width:100%; height:12px; background:color-mix(in srgb,var(--panel) 85%, var(--primary) 15%); border-radius:8px; overflow:hidden; position:relative; cursor:pointer; margin-top:12px; z-index:5}
+#progressBar{height:100%; width:0; background:var(--primary); border-radius:8px; transition:width .08s linear; z-index:6}
+#glowOverlay{position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg, color-mix(in srgb, var(--primary) 50%, transparent), transparent); filter:blur(6px); mix-blend-mode:screen; opacity:0.9; z-index:4}
+
+/* tracklist */
+#tracklistPanel{width:100%; background:var(--panel); border-radius:12px; padding:8px; max-height:220px; overflow:auto; box-shadow:inset 0 0 10px rgba(0,0,0,0.25); z-index:5}
+#tracklist{list-style:none;margin:0;padding:0}
+.track-item{display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border-radius:8px; margin:6px 0; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.track-item:hover{background:var(--hover)}
+.track-item.playing{background:var(--primary); color:#07101a; font-weight:700}
+
+/* add-to-queue button */
+.add-queue-btn{ background:transparent; border:2px solid rgba(var(--primary-rgb),0.15); color:var(--primary); padding:6px 8px; border-radius:8px; cursor:pointer}
+.add-queue-btn:hover{background:rgba(var(--primary-rgb),0.06)}
+
+/* queue tray */
+#queueBar{ display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:8px; width:100%; }
+#showQueueBtn{padding:6px 10px; border-radius:8px; background:rgba(var(--primary-rgb),0.08); color:var(--primary); border:none; cursor:pointer; transition:transform .12s}
+#showQueueBtn[disabled]{opacity:.35; cursor:default}
+#queueTray{ position:fixed; left:50%; transform:translateX(-50%) translateY(100%); bottom:0; width:min(94vw,460px); background:var(--panel); border-radius:12px 12px 0 0; box-shadow:0 -8px 30px rgba(var(--primary-rgb),.12); padding:10px; transition:transform .32s, opacity .32s; opacity:0; z-index:140; }
+#queueTray.show{ transform:translateX(-50%) translateY(0); opacity:1; }
+#queueList{ list-style:none; margin:0; padding:0; max-height:220px; overflow:auto }
+.queue-item{ display:flex; align-items:center; justify-content:space-between; padding:8px; border-radius:8px; margin:6px 0; background: rgba(255,255,255,0.02) }
+.queue-item button{ background:transparent; border:none; color:var(--primary); cursor:pointer }
+
+/* visualizer */
+#visualizer{ width:100%; height:66px; display:flex; align-items:flex-end; gap:4px; margin-top:12px; z-index:2; pointer-events:none}
+.visual-bar{ flex:1; background:var(--primary); height:6px; border-radius:3px; transition:height .05s linear }
+
+/* EQ and settings */
+.eq-wrap{ width:100%; margin-top:10px; background: color-mix(in srgb, var(--panel) 94%, transparent); padding:10px; border-radius:10px; box-shadow:inset 0 0 8px rgba(0,0,0,0.16); z-index:5 }
+.eq-row{ display:flex; align-items:center; gap:10px; margin:8px 0 }
+.eq-row label{ width:120px; font-size:.92rem; color:var(--primary); font-weight:600 }
+.eq-row input[type=range]{ flex:1 }
+#presetSelect{ padding:6px 8px; border-radius:8px }
+
+/* reset button */
+#eqResetBtn{ margin-top:8px; width:100%; background:var(--primary); color:#07101a; font-weight:700; border:none; padding:8px; border-radius:8px; cursor:pointer; box-shadow:0 6px 18px rgba(var(--primary-rgb),0.18) }
+#eqResetBtn:hover{ transform:translateY(-4px) }
+
+/* responsive */
+@media(max-width:420px){ .container{width:94vw} h1{font-size:1.4rem} }
+/* hide file input */
+.hidden-input {
+    display: none;
+}
+
+</style>
+</head>
+<body>
+
+<button id="menuBtn" title="Menu">☰</button>
+<h1>BlueWave Media Player</h1>
+
+<div id="sideMenu">
+  <ul>
+    <li onclick="showPanel('homePanel')">Home</li>
+    <li onclick="showPanel('audioPanel')">Audio</li>
+    <li onclick="showPanel('videoPanel')">Video</li>
+    <li onclick="showPanel('settingsPanel')">Settings</li>
+  </ul>
+</div>
+
+<div class="container">
+  <!-- HOME -->
+  <div id="homePanel" class="panel active">
+    <div class="wave-bg" aria-hidden="true">
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none"><path fill="var(--primary)" fill-opacity="0.25" d="M0,224L48,192C96,160,192,96,288,96C384,96,480,160,576,181.3C672,203,768,181,864,149.3C960,117,1056,75,1152,85.3C1248,96,1344,160,1392,192L1440,224L1440,320L0,320Z"/></svg>
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none"><path fill="var(--primary)" fill-opacity="0.18" d="M0,64L48,58.7C96,53,192,43,288,85.3C384,128,480,224,576,229.3C672,235,768,149,864,106.7C960,64,1056,64,1152,90.7C1248,117,1344,171,1392,197.3L1440,224L1440,320L0,320Z"/></svg>
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none"><path fill="var(--primary)" fill-opacity="0.12" d="M0,288L48,282.7C96,277,192,267,288,234.7C384,203,480,149,576,160C672,171,768,245,864,240C960,235,1056,149,1152,138.7C1248,128,1344,192,1392,224L1440,256L1440,320L0,320Z"/></svg>
+    </div>
+    <div style="position:relative; z-index:2; text-align:center;">
+      <div style="font-size:1.2rem; color:var(--primary); font-weight:700; text-shadow:0 0 12px var(--primary);">Welcome to BlueWave</div>
+      <div style="opacity:.9; margin-top:8px;">The only <strong>media player</strong> built for your browser</div>
+      <div style="margin-top:12px; opacity:.85; font-size:.92rem;">Open the menu to start →</div>
+    </div>
+  </div>
+
+  <!-- AUDIO -->
+  <div id="audioPanel" class="panel" role="region" aria-label="Audio player">
+    <div class="file-row">
+      <input id="fileInput" class="hidden-input" type="file" accept="audio/*" multiple>
+      <button id="audioChooseBtn" class="file-btn">📂 Load Audio</button>
+      <div id="audioFileInfo" class="file-info">No files</div>
+    </div>
+
+    <div style="width:100%; text-align:center; z-index:5;">
+      <div id="trackName" style="font-weight:700; color:var(--primary);">Track Name</div>
+    </div>
+
+    <div class="controls">
+      <button id="prevBtn" title="Previous">⏮</button>
+      <button id="playPauseBtn" title="Play/Pause">▶️</button>
+      <button id="nextBtn" title="Next">⏭</button>
+      <button id="shuffleBtn" title="Shuffle">🔀</button>
+      <button id="loopBtn" title="Loop">🔁 Off</button>
+    </div>
+
+    <div id="progressContainer">
+      <div id="progressBar"><div id="glowOverlay"></div></div>
+    </div>
+
+    <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" style="width:100%; margin-top:8px; z-index:5;">
+
+    <div id="visualizer" aria-hidden="false"></div>
+
+    <div id="tracklistPanel" style="width:100%; margin-top:10px; z-index:5;">
+      <ul id="tracklist"></ul>
+    </div>
+
+    <div id="queueBar">
+      <div style="flex:1"></div>
+      <button id="showQueueBtn" disabled>Show Queue</button>
+    </div>
+  </div>
+
+  <!-- VIDEO -->
+  <div id="videoPanel" class="panel" role="region" aria-label="Video player">
+    <div class="file-row">
+      <input id="videoInput" class="hidden-input" type="file" accept="video/mp4,video/x-m4v,video/*" multiple>
+      <button id="videoChooseBtn" class="file-btn">🎞️ Load Video</button>
+      <div id="videoFileInfo" class="file-info">No files</div>
+    </div>
+
+    <video id="videoElem" controls style="width:100%; border-radius:12px; background:#000; z-index:5;"></video>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="settingsPanel" class="panel" role="region" aria-label="Settings">
+    <div style="width:100%; margin-bottom:10px;">
+      <label style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:700; color:var(--primary)">Theme</span>
+        <select id="themeSelect" style="padding:6px 8px; border-radius:8px;">
+          <option value="ice">Ice</option>
+          <option value="tectonic">tectonic</option>
+          <option value="mystify">Mystify</option>
+          <option value="nature">Nature</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="settings-row" style="width:100%;">
+      <label style="display:flex; gap:8px; align-items:center;">
+        <input id="visualizerToggle" type="checkbox" />
+        <span>Enable Visualizer</span>
+      </label>
+
+      <div style="opacity:.85; font-size:.9rem;">Visualizer affects performance</div>
+    </div>
+
+    <div class="eq-wrap">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="font-weight:700; color:var(--primary)">Equalizer</div>
+        <select id="presetSelect" style="padding:6px 8px; border-radius:8px;">
+          <option value="flat">Flat</option>
+          <option value="bass">Bass Boost</option>
+          <option value="treble">Treble Boost</option>
+          <option value="vocal">Vocal Clarity</option>
+          <option value="hifi">Hi-Fi</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+
+      <div class="eq-row"><label for="eq0">Bass (60Hz)</label><input id="eq0" type="range" min="-24" max="24" step="1"></div>
+      <div class="eq-row"><label for="eq1">Low-Mid (250Hz)</label><input id="eq1" type="range" min="-24" max="24" step="1"></div>
+      <div class="eq-row"><label for="eq2">Mid (1kHz)</label><input id="eq2" type="range" min="-24" max="24" step="1"></div>
+      <div class="eq-row"><label for="eq3">High-Mid (4kHz)</label><input id="eq3" type="range" min="-24" max="24" step="1"></div>
+      <div class="eq-row"><label for="eq4">Treble (10kHz)</label><input id="eq4" type="range" min="-24" max="24" step="1"></div>
+
+      <div class="eq-row"><label for="surround">Surround Width</label><input id="surround" type="range" min="0" max="2" step="0.01"></div>
+
+      <button id="eqResetBtn">Reset EQ</button>
+      <div style="margin-top:8px; font-size:.88rem; opacity:.85;">all settings are saved locally until you reset browser stuff.</div>
+    </div>
+  </div>
+</div>
+
+<!-- queue tray (bottom) -->
+<div id="queueTray" aria-hidden="true">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <div style="font-weight:700; color:var(--primary)">Up Next</div>
+    <button id="closeQueueBtn" style="background:transparent;border:none;color:var(--primary);cursor:pointer">Close</button>
+  </div>
+  <ul id="queueList"></ul>
+</div>
+
+<script>
+/* helpers */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function showPanel(id){ $('#sideMenu').classList.remove('show'); $$('.panel').forEach(p=>p.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+$('#menuBtn').onclick = () => $('#sideMenu').classList.toggle('show');
+
+/* Theme */
+const themes = {
+  ice:  { bg:'#0b0f25', panel:'#11172b', primary:'#4fc3f7', rgb:'79,195,247' },
+  tectonic:{ bg:'#130504', panel:'#28120f', primary:'#ff6b3c', rgb:'255,107,60' },
+  mystify:{ bg:'#0d0b1a', panel:'#171126', primary:'#ffd740', rgb:'255,215,64' },
+  nature:{ bg:'#051206', panel:'#0b2411', primary:'#43a047', rgb:'67,160,71' }
+};
+const themeSelect = $('#themeSelect');
+function applyTheme(name){
+  const t = themes[name] || themes.ice;
+  document.documentElement.style.setProperty('--bg', t.bg);
+  document.documentElement.style.setProperty('--panel', t.panel);
+  document.documentElement.style.setProperty('--primary', t.primary);
+  document.documentElement.style.setProperty('--primary-rgb', t.rgb);
+  document.documentElement.style.setProperty('--primary-weak', `rgba(${t.rgb},0.45)`);
+  document.documentElement.style.setProperty('--hover', `rgba(${t.rgb},0.12)`);
+  document.documentElement.style.setProperty('--shadow-color', `rgba(${t.rgb},0.35)`);
+  localStorage.setItem('bluewave-theme', name);
+}
+themeSelect.value = localStorage.getItem('bluewave-theme') || 'ice';
+applyTheme(themeSelect.value);
+themeSelect.onchange = e => applyTheme(e.target.value);
+
+/* Audio core + webaudio graph (EQ chain + mid/side + analyser) */
+let files = [], currentIndex = 0, shuffle = false, loopMode = 'off';
+const audio = new Audio(); audio.volume = 0.8;
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const audioSource = audioCtx.createMediaElementSource(audio);
+const analyser = audioCtx.createAnalyser(); analyser.fftSize = 128;
+const bufferLen = analyser.frequencyBinCount;
+
+/* EQ nodes */
+const eqFreqs = [60,250,1000,4000,10000];
+const eqNodes = eqFreqs.map(f=>{
+  const b = audioCtx.createBiquadFilter();
+  b.type = 'peaking';
+  b.frequency.value = f;
+  b.Q.value = 1.0;
+  b.gain.value = 0;
+  return b;
+});
+
+/* mid/side widen */
+const splitter = audioCtx.createChannelSplitter(2);
+const merger = audioCtx.createChannelMerger(2);
+const l2m = audioCtx.createGain(), r2m = audioCtx.createGain();
+const l2s = audioCtx.createGain(), r2s = audioCtx.createGain();
+const midSum = audioCtx.createGain(), sideSum = audioCtx.createGain();
+const sideToL = audioCtx.createGain(), sideToR = audioCtx.createGain();
+const outL = audioCtx.createGain(), outR = audioCtx.createGain();
+l2m.gain.value = 0.5; r2m.gain.value = 0.5; l2s.gain.value = 0.5; r2s.gain.value = -0.5;
+
+function connectGraph(){
+  try{ audioSource.disconnect(); }catch(e){}
+  eqNodes.forEach(n=>{ try{ n.disconnect(); }catch(e){} });
+  audioSource.connect(eqNodes[0]);
+  for(let i=0;i<eqNodes.length-1;i++) eqNodes[i].connect(eqNodes[i+1]);
+  eqNodes[eqNodes.length-1].connect(splitter);
+  splitter.connect(l2m,0); splitter.connect(l2s,0);
+  splitter.connect(r2m,1); splitter.connect(r2s,1);
+  l2m.connect(midSum); r2m.connect(midSum);
+  l2s.connect(sideSum); r2s.connect(sideSum);
+  sideSum.connect(sideToL); sideSum.connect(sideToR);
+  midSum.connect(outL); midSum.connect(outR);
+  sideToL.connect(outL); sideToR.connect(outR);
+  outL.connect(merger,0,0); outR.connect(merger,0,1);
+  merger.connect(analyser); analyser.connect(audioCtx.destination);
+}
+connectGraph();
+
+/* surround width control */
+function setSurroundWidth(w){ sideToL.gain.value = w; sideToR.gain.value = -w; }
+setSurroundWidth(Number(localStorage.getItem('bluewave-surround') ?? 1));
+
+/* UI elements */
+const fileInput = $('#fileInput'), audioChooseBtn = $('#audioChooseBtn'), audioFileInfo = $('#audioFileInfo');
+const trackName = $('#trackName'), tracklistUI = $('#tracklist'), progressContainer = $('#progressContainer');
+const progressBar = $('#progressBar'), glowOverlay = $('#glowOverlay'), volumeSlider = $('#volume');
+audioChooseBtn.onclick = ()=> fileInput.click();
+
+/* Queue system */
+let queue = []; // stores track indices in order (plays from front)
+const showQueueBtn = $('#showQueueBtn');
+const queueTray = $('#queueTray');
+const queueList = $('#queueList');
+const closeQueueBtn = $('#closeQueueBtn');
+
+function updateQueueUI(){
+  // show/hide showQueueBtn
+  if(queue.length === 0){
+    showQueueBtn.setAttribute('disabled','');
+    if(queueTray.classList.contains('show')) queueTray.classList.remove('show');
+  } else {
+    showQueueBtn.removeAttribute('disabled');
+  }
+  // render queue list
+  queueList.innerHTML = '';
+  queue.forEach((idx, i)=>{
+    const li = document.createElement('li'); li.className='queue-item';
+    const name = files[idx]?.name || `Track ${idx+1}`;
+    li.innerHTML = `<div style="overflow:hidden; white-space:nowrap; text-overflow:ellipsis;">${i+1}. ${name}</div>
+                    <div><button data-idx="${i}" title="Remove">✖</button></div>`;
+    queueList.appendChild(li);
+  });
+}
+showQueueBtn.onclick = ()=> { queueTray.classList.toggle('show'); }
+closeQueueBtn.onclick = ()=> queueTray.classList.remove('show');
+queueList.addEventListener('click', (e)=>{
+  if(e.target && e.target.tagName === 'BUTTON'){
+    const idx = Number(e.target.dataset.idx);
+    if(!Number.isNaN(idx)){ queue.splice(idx,1); updateQueueUI(); }
+  }
+});
+
+/* Add to queue function (adds to front to play next) */
+function addToQueueNext(trackIndex){
+  if(trackIndex === undefined || trackIndex === null) return;
+  // if it's the currently playing track, ignore
+  if(trackIndex === currentIndex) return;
+  queue.unshift(trackIndex); // front
+  updateQueueUI();
+}
+
+/* load & render tracklist (with add buttons) */
+function renderTracklist(){
+  tracklistUI.innerHTML = '';
+  files.forEach((f,i)=>{
+    const li = document.createElement('li');
+    li.className = 'track-item';
+    // left: name; right: buttons
+    const left = document.createElement('div'); left.style.flex='1'; left.style.overflow='hidden'; left.style.textOverflow='ellipsis';
+    left.textContent = f.name;
+    left.title = f.name;
+    left.onclick = ()=> loadTrack(i);
+    const right = document.createElement('div');
+    right.style.display='flex'; right.style.gap='8px'; right.style.alignItems='center';
+    const addBtn = document.createElement('button'); addBtn.className='add-queue-btn'; addBtn.textContent='➕'; addBtn.title='Add to queue (play next)';
+    addBtn.onclick = (ev)=>{ ev.stopPropagation(); addToQueueNext(i); };
+    right.appendChild(addBtn);
+    li.appendChild(left); li.appendChild(right);
+    tracklistUI.appendChild(li);
+  });
+}
+
+/* track highlighting */
+function highlight(){ [...tracklistUI.children].forEach((li,i)=> li.classList.toggle('playing', i===currentIndex)); }
+
+/* load/play */
+function loadTrack(i){
+  if(!files[i]) return;
+  currentIndex = i;
+  audio.src = URL.createObjectURL(files[i]);
+  trackName.textContent = files[i].name;
+  highlight();
+  playTrack();
+  updateMediaMetadata();
+}
+function playTrack(){ audioCtx.resume().then(()=>audio.play()).catch(()=>{}); }
+function pauseTrack(){ audio.pause(); }
+function togglePlay(){ audio.paused? playTrack() : pauseTrack(); }
+
+/* next/prev with queue handling */
+function playFromQueueIfAny(){
+  if(queue.length > 0){
+    const nextIdx = queue.shift(); // take first
+    updateQueueUI();
+    loadTrack(nextIdx);
+    return true;
+  }
+  return false;
+}
+function nextTrack(){
+  if(files.length === 0) return;
+  if(playFromQueueIfAny()) return;
+  if(shuffle) currentIndex = Math.floor(Math.random() * files.length);
+  else currentIndex = (currentIndex + 1) % files.length;
+  loadTrack(currentIndex);
+}
+function prevTrack(){
+  if(files.length === 0) return;
+  if(shuffle) currentIndex = Math.floor(Math.random() * files.length);
+  else currentIndex = (currentIndex - 1 + files.length) % files.length;
+  loadTrack(currentIndex);
+}
+
+/* control bindings */
+$('#nextBtn').onclick = nextTrack;
+$('#prevBtn').onclick = prevTrack;
+$('#playPauseBtn').onclick = togglePlay;
+$('#shuffleBtn').onclick = ()=>{ shuffle = !shuffle; $('#shuffleBtn').textContent = shuffle ? '🔀 On' : '🔀'; };
+
+/* progress & volume */
+audio.ontimeupdate = ()=> { if(audio.duration) progressBar.style.width = (audio.currentTime / audio.duration * 100) + '%'; };
+progressContainer.onclick = (e)=>{ const r = progressContainer.getBoundingClientRect(); audio.currentTime = (e.clientX - r.left) / r.width * (audio.duration || 0); };
+volumeSlider.oninput = e => audio.volume = e.target.value;
+
+/* onended: queue priority then loop/shuffle/normal */
+audio.onended = ()=>{
+  if(playFromQueueIfAny()) return;
+  if(loopMode === 'one'){ loadTrack(currentIndex); }
+  else if(loopMode === 'once'){
+    if(currentIndex === files.length - 1){ loadTrack(0); loopMode = 'off'; $('#loopBtn').textContent = '🔁 Off'; }
+    else nextTrack();
+  } else if(loopMode === 'all'){ nextTrack(); }
+  else if(shuffle){ nextTrack(); }
+  else if(currentIndex < files.length - 1){ nextTrack(); }
+};
+
+/* loop button */
+$('#loopBtn').onclick = ()=>{
+  switch(loopMode){
+    case 'off': loopMode='one'; $('#loopBtn').textContent='🔂 1'; break;
+    case 'one': loopMode='once'; $('#loopBtn').textContent='🔂 Once'; break;
+    case 'once': loopMode='all'; $('#loopBtn').textContent='🔁 Forever'; break;
+    default: loopMode='off'; $('#loopBtn').textContent='🔁 Off';
+  }
+};
+
+/* file input handling */
+fileInput.onchange = (e)=>{
+  files = Array.from(e.target.files);
+  audioFileInfo.textContent = files.length ? `${files.length} file(s)` : 'No files';
+  if(files.length){ currentIndex = 0; renderTracklist(); loadTrack(0); }
+};
+
+/* media session metadata */
+function updateMediaMetadata(){
+  if('mediaSession' in navigator){
+    try{
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: files[currentIndex]?.name || 'BlueWave',
+        artist: 'BlueWave',
+        album: 'Local Files'
+      });
+    }catch(e){}
+  }
+}
+if('mediaSession' in navigator){
+  navigator.mediaSession.setActionHandler('play', ()=> playTrack());
+  navigator.mediaSession.setActionHandler('pause', ()=> pauseTrack());
+  navigator.mediaSession.setActionHandler('previoustrack', ()=> prevTrack());
+  navigator.mediaSession.setActionHandler('nexttrack', ()=> nextTrack());
+}
+
+/* -------------------------
+   EQ binding, presets & reset
+   ------------------------- */
+/* bind sliders to nodes with unique keys */
+function bindEQSlider(id, node){
+  const el = $(id);
+  const key = 'bluewave-eq-' + id;
+  const saved = localStorage.getItem(key);
+  if(saved !== null) el.value = saved; else el.value = '0';
+  node.gain.value = parseFloat(el.value) || 0;
+  el.oninput = (e)=>{ node.gain.value = parseFloat(e.target.value)||0; localStorage.setItem(key, String(e.target.value)); presetSelect.value = 'custom'; };
+}
+bindEQSlider('#eq0', eqNodes[0]);
+bindEQSlider('#eq1', eqNodes[1]);
+bindEQSlider('#eq2', eqNodes[2]);
+bindEQSlider('#eq3', eqNodes[3]);
+bindEQSlider('#eq4', eqNodes[4]);
+
+/* surround slider */
+const surroundEl = $('#surround');
+const savedSur = localStorage.getItem('bluewave-surround');
+surroundEl.value = savedSur !== null ? savedSur : '1';
+setSurroundWidth(Number(surroundEl.value));
+surroundEl.oninput = (e)=>{ setSurroundWidth(Number(e.target.value)); localStorage.setItem('bluewave-surround', String(e.target.value)); presetSelect.value = 'custom'; };
+
+/* Reset button */
+$('#eqResetBtn').onclick = ()=>{
+  ['#eq0','#eq1','#eq2','#eq3','#eq4'].forEach((id,i)=>{
+    try{ $(id).value = '0'; eqNodes[i].gain.value = 0; localStorage.removeItem('bluewave-eq-' + id); }catch(e){}
+  });
+  surroundEl.value = '1'; setSurroundWidth(1); localStorage.removeItem('bluewave-surround');
+  presetSelect.value = 'flat';
+};
+
+/* Presets */
+const presetSelect = $('#presetSelect');
+const PRESETS = {
+  flat: { gains:[0,0,0,0,0], surround:1 },
+  bass: { gains:[6,3,0,-1,-2], surround:1 },
+  treble: { gains:[-1,0,0,3,6], surround:1 },
+  vocal: { gains:[0,2,4,2,0], surround:1 },
+  hifi: { gains:[3,2,2,3,3], surround:2 } // Hi-Fi: surround max
+};
+
+function applyPreset(name, save=true){
+  const p = PRESETS[name];
+  if(!p) return;
+  p.gains.forEach((g,i)=>{ eqNodes[i].gain.value = g; const el = document.querySelector('#eq'+i); if(el) el.value = g; if(save) localStorage.setItem('bluewave-eq-#eq'+i, String(g)); });
+  surroundEl.value = p.surround; setSurroundWidth(Number(p.surround)); if(save) localStorage.setItem('bluewave-surround', String(p.surround));
+  if(save) localStorage.setItem('bluewave-preset', name);
+}
+presetSelect.onchange = (e)=>{
+  const v = e.target.value;
+  if(v === 'custom') return;
+  applyPreset(v,true);
+};
+/* when user fiddles sliders -> preset becomes custom (handled in oninput above) */
+
+/* restore saved preset on load if present */
+const savedPreset = localStorage.getItem('bluewave-preset');
+if(savedPreset && PRESETS[savedPreset]) applyPreset(savedPreset, false);
+
+/* persist individual eq keys were already handled by bindEQSlider */
+
+/* -------------------------
+   Visualizer (bars) & toggle
+   ------------------------- */
+const visualizerEl = $('#visualizer'); let bars = []; const BAR_COUNT = 32;
+function buildBars(){ visualizerEl.innerHTML=''; bars=[]; for(let i=0;i<BAR_COUNT;i++){ const b=document.createElement('div'); b.className='visual-bar'; visualizerEl.appendChild(b); bars.push(b);} }
+buildBars();
+
+const visualizerToggle = $('#visualizerToggle');
+const savedVis = localStorage.getItem('bluewave-visualizer');
+const visDefault = savedVis === null ? '1' : savedVis;
+visualizerToggle.checked = visDefault === '1';
+visualizerEl.style.display = visualizerToggle.checked ? 'flex' : 'none';
+visualizerToggle.onchange = ()=>{ const on = visualizerToggle.checked; visualizerEl.style.display = on ? 'flex' : 'none'; localStorage.setItem('bluewave-visualizer', on ? '1' : '0'); }
+
+function visualLoop(){ requestAnimationFrame(visualLoop); if(!visualizerToggle.checked){ bars.forEach(b=>b.style.height='6px'); return; } if(!audio.src){ bars.forEach(b=>b.style.height='6px'); return; }
+  const data = new Uint8Array(bufferLen); analyser.getByteFrequencyData(data);
+  for(let i=0;i<BAR_COUNT;i++){ const idx=Math.floor(i*data.length/BAR_COUNT); const v = data[idx]||0; bars[i].style.height = Math.max(4, (v/255*64))+'px'; }
+  const avg = data.reduce((a,b)=>a+b,0)/data.length; $('#glowOverlay').style.opacity = Math.min(avg/90,1);
+}
+visualLoop();
+
+/* update queue UI at start (empty) */
+updateQueueUI();
+
+/* restore settings on load */
+window.addEventListener('load', ()=>{
+  try{
+    const savedVisFlag = localStorage.getItem('bluewave-visualizer'); if(savedVisFlag !== null){ visualizerToggle.checked = savedVisFlag === '1'; visualizerEl.style.display = visualizerToggle.checked ? 'flex' : 'none'; }
+    // restore eq bands individually
+    ['#eq0','#eq1','#eq2','#eq3','#eq4'].forEach((id,i)=>{ const v = localStorage.getItem('bluewave-eq-' + id); if(v !== null){ $(id).value = v; eqNodes[i].gain.value = parseFloat(v); }});
+    const sur = localStorage.getItem('bluewave-surround'); if(sur !== null){ surroundEl.value = sur; setSurroundWidth(Number(sur)); }
+    // restore preset label if matches
+    const p = localStorage.getItem('bluewave-preset'); if(p && PRESETS[p]) presetSelect.value = p; else presetSelect.value = 'custom';
+  }catch(e){}
+});
+
+/* keyboard */
+document.addEventListener('keydown', (e)=>{ if(e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA'){ e.preventDefault(); togglePlay(); } });
+</script>
+</body>
+</html>
